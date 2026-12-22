@@ -1,0 +1,83 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[british]{babel}
+\usepackage{lmodern,microtype,amsmath,amssymb,graphicx,booktabs,siunitx,xcolor}
+\usepackage[margin=25mm]{geometry}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{xurl}
+\emergencystretch=2em
+\graphicspath{{../figures/}{figures/}}
+\setlength{\bibsep}{2pt}
+\renewcommand{\bibfont}{\small}
+\setcounter{topnumber}{3}\renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.07}\renewcommand{\floatpagefraction}{.8}
+% ---- text ----
+\title{Landing hazards with an event camera and a spiking network}
+\author{Peter Metry}
+\date{December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+An event camera reports changes of brightness pixel by pixel and works over a wide range of light. I simulated an event camera and a frame camera that fly over the same lunar ground, from full sunlight to $3\times10^{-5}$ of it and at four speeds, and trained networks to mark cells with rocks and steep slopes. The frame camera is better down to a thousandth of full sunlight, by 6 to 24 points of average precision, also in fast motion if its exposure is chosen well. The event camera takes over between $3\times10^{-4}$ and $10^{-4}$ and is ahead by up to 19 points in the darkest cases. A spiking network on the same events needs 6 to 23 times less energy for its arithmetic than a convolutional network and loses 6 points on average, but up to 17 in fast motion.
+\end{abstract}
+
+\section{Problem}
+A frame camera needs light and a steady view. Over a dark lunar pole the light is missing, and during a fast manoeuvre a long exposure smears the image. An event camera works differently. Each pixel reports on its own when its brightness has changed by a certain factor~\cite{lichtsteiner2008,gallego2022}. It covers a very wide range of light. The output is a stream of events, which suits a spiking neural network, and such networks run on chips that need little power~\cite{davies2018}.
+
+Event cameras have been studied for landing before, for example to measure the time to contact~\cite{sikorski2021}. Here the question is where the rocks are. I simulate both cameras over the same ground and compare them over the whole range of light and speed.
+
+\section{Data}
+\paragraph{Ground.} Procedural terrain with rocks from 0.35 to \SI{1.8}{m}, craters and random positions of the Sun, at \SI{10}{cm} per pixel. A hazard is a rock higher than \SI{25}{cm} or a slope above \SI{22}{\degree}. The view has $64\times64$ pixels and moves over the ground for \SI{50}{ms}, with some rotation and change of scale. The network has to mark which of the $8\times8$ cells contain a hazard at the end of that time.
+
+\paragraph{Frame camera.} It integrates light with the longest exposure that does not saturate, up to \SI{20}{ms}, with shot noise and a read noise of six electrons.
+
+\paragraph{Event camera.} A pixel fires when the logarithm of its brightness has changed by 0.18, a threshold that varies by 0.03 between pixels. Its bandwidth falls with the light, and noise events become more frequent in the dark. This follows the main effects modelled by v2e~\cite{hu2021}.
+
+The light ranges from full sunlight to $3\times10^{-5}$ of it, and the image motion from 10 to 400 pixels per second.
+
+\section{Networks}
+All networks have the same four convolutional layers with 16, 32, 48 and 48 channels.
+\begin{itemize}\setlength\itemsep{1pt}
+\item A convolutional network receives the frame, normalised to zero mean and unit variance.
+\item The same network receives the events as 20 images: ten time bins of \SI{5}{ms} for each sign.
+\item The spiking network receives the events bin after bin. Its neurons integrate their input, leak, and fire when they pass a threshold. It is trained with surrogate gradients~\cite{neftci2019} and a small penalty on firing.
+\end{itemize}
+
+Training uses 9000 samples from 160 sites, and the test 300 samples from 50 other sites for each of 28 combinations of light and speed. The first two networks were trained three times with different random numbers, the spiking network once. The measure is the average precision over all cells. A detector that guesses would reach the share of cells with hazards, about 12\,\%.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{example}
+\caption{The same ground in four conditions. Red cells contain a hazard. Middle: sum of the events, positive minus negative. Bottom: output of the spiking network.}\label{fig:ex}\end{figure}
+
+\section{Results}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{results}
+\caption{(a,\,b) Average precision against light for slow and fast motion. The dotted line lets the frame camera choose the best of four exposures. (c) The spiking network while the events come in.}\label{fig:res}\end{figure}
+
+\paragraph{Bright and slow.} In good conditions the frame camera wins clearly, with 68\,\% against 45\,\% for the event camera (Fig.~\ref{fig:res}a). A frame shows brightness everywhere. Events show only what changes, and during \SI{50}{ms} at 20 pixels per second the image moves by a single pixel.
+
+\paragraph{Fast motion.} With its longest exposure of \SI{20}{ms} the frame camera drops from 70\,\% to 47\,\% at 400 pixels per second when the light falls to a tenth, below the event camera with 51\,\%. I then let the frame camera use shorter exposures of 10, 5 and \SI{2.5}{ms}. With the best one it is back at 67\,\% (Fig.~\ref{fig:res}b, dotted). At a tenth of sunlight there is still enough light for a short exposure, and the network copes with the noise better than with the blur. Motion alone is therefore no reason to fly an event camera. It has to be dark as well.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{map_energy}
+\caption{(a) Average precision of the event camera with a convolutional network minus that of the frame camera with its best exposure (tested at 200 and 400 pixels per second). (b) Energy of the arithmetic for one decision, mean over the four speeds.}\label{fig:map}\end{figure}
+
+\paragraph{Darkness.} The change comes at about $3\times10^{-4}$ of full sunlight (Fig.~\ref{fig:map}a). At that level the two cameras are level except in slow motion. At $10^{-4}$ the event camera leads at all speeds, and at $3\times10^{-5}$ the frame camera is close to guessing, while the event camera still reaches 34\,\% at 80 pixels per second. Its best speed is in the middle. Slow motion produces few events, and in fast motion the pixels, whose bandwidth falls with the light, no longer follow.
+
+\paragraph{Spiking or not?} On the same events the spiking network stays 6 points behind the convolutional network on average. The gap is 3 points in slow motion and 11 at 400 pixels per second, with a maximum of 17. There the image moves by 20 pixels during the window, and the network adds up evidence from bins in which each rock was somewhere else. The convolutional network sees all ten bins side by side and can learn to shift them.
+
+Its advantage is energy. A neuron that does not fire costs nothing in the next layer. With the usual figures for \SI{45}{nm} chips, \SI{4.6}{pJ} for a multiplication with addition and \SI{0.9}{pJ} for an addition~\cite{horowitz2014}, one decision costs 1.3 to \SI{4.7}{\micro\joule}, against \SI{29}{\micro\joule} for the convolutional network on events and \SI{16}{\micro\joule} for the one on frames (Fig.~\ref{fig:map}b). In the dark there are fewer events and the cost falls. Memory access is not included, and on real chips it often costs more than the arithmetic.
+
+\paragraph{Early answers.} The spiking network gives an answer after every \SI{5}{ms} (Fig.~\ref{fig:res}c). In slow motion it reaches most of its final precision after \SI{15}{ms}. In fast motion it keeps improving until the end.
+
+\section{What this means for a lander}
+For a landing in sunlight I would fly the frame camera with an exposure control that knows the speed. The event camera earns its place in permanently shadowed regions or for a landing by starlight or earthlight, if no lamp and no lidar is available. The spiking network makes sense where power is the limit and the image moves slowly, or where the motion is removed first with the inertial unit. The last idea is the one I would test next.
+
+\section{Limits}
+Both cameras are simulated by code that I wrote. The event model has no refractory period, no limited readout bandwidth and no hot pixels, all of which a real sensor has. The views are small, and a lander would need a larger image and more than \SI{50}{ms} of memory. The spiking network was trained once, so I cannot give its spread. It has run on a normal processor; the energy figures are estimates from the number of operations.
+
+The code and all results are at \url{https://github.com/petermetry/event-snn-hazard}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{refs}
+\end{document}
