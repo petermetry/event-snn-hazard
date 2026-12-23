@@ -36,6 +36,11 @@ Event cameras have been studied for landing before, for example to measure the t
 
 \paragraph{Event camera.} A pixel fires when the logarithm of its brightness has changed by 0.18, a threshold that varies by 0.03 between pixels. Its bandwidth falls with the light, and noise events become more frequent in the dark. This follows the main effects modelled by v2e~\cite{hu2021}.
 
+Fig.~\ref{fig:prin}a and b follow one pixel while a small shadow passes over it. In full sunlight it sends 50 events. At a ten-thousandth of that light the pixel is too slow to follow; it sends two events, and two more are noise.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{principle}
+\caption{(a,\,b) One pixel at two levels of light, with its events as ticks. (c) Input (bars) and membrane potential of one neuron in the first layer of the trained network; triangles are spikes. (d) Spikes of 400 neurons of that layer.}\label{fig:prin}\end{figure}
+
 The light ranges from full sunlight to $3\times10^{-5}$ of it, and the image motion from 10 to 400 pixels per second.
 
 \section{Networks}
@@ -43,7 +48,7 @@ All networks have the same four convolutional layers with 16, 32, 48 and 48 chan
 \begin{itemize}\setlength\itemsep{1pt}
 \item A convolutional network receives the frame, normalised to zero mean and unit variance.
 \item The same network receives the events as 20 images: ten time bins of \SI{5}{ms} for each sign.
-\item The spiking network receives the events bin after bin. Its neurons integrate their input, leak, and fire when they pass a threshold. It is trained with surrogate gradients~\cite{neftci2019} and a small penalty on firing.
+\item The spiking network receives the events bin after bin. Its neurons integrate their input, leak, and fire when they pass a threshold (Fig.~\ref{fig:prin}c). It is trained with surrogate gradients~\cite{neftci2019} and a small penalty on firing.
 \end{itemize}
 
 Training uses 9000 samples from 160 sites, and the test 300 samples from 50 other sites for each of 28 combinations of light and speed. The first two networks were trained three times with different random numbers, the spiking network once. The measure is the average precision over all cells. A detector that guesses would reach the share of cells with hazards, about 12\,\%.
