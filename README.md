@@ -38,5 +38,3 @@ Delete the `.pt` files in `results/` to train again. That takes about two hours 
 ## Limits
 
 Both cameras are simulated. The spiking network was trained once and ran on a normal processor, so the energy is an estimate from the number of operations, without memory access.
-
-The topic is one of the open challenges listed in the SPRING Lab lecture of the course Space Robotic Systems, Sapienza University of Rome.
